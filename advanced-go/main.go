@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"log"
+	"sync"
+	"time"
 )
 
 type Truck interface {
@@ -46,7 +48,9 @@ func (e *ElectricTruck) UnLoadCargo() error {
 }
 
 func processTruck(truck Truck) error {
-	fmt.Printf("processing truck %+v \n", truck)
+	fmt.Printf("Started processing truck %+v \n", truck)
+
+	time.Sleep(time.Second)
 
 	err := truck.LoadCargo()
 	if err != nil {
@@ -59,31 +63,39 @@ func processTruck(truck Truck) error {
 		return fmt.Errorf("Error unloading cargo: %w", err)
 	}
 
+	fmt.Printf("Finished processing truck %+v \n", truck)
+	return nil
+}
+
+func processFleet(trucks []Truck) error {
+	var wg sync.WaitGroup
+
+	for _, t := range trucks {
+		wg.Add(1)
+		go func(t Truck) {
+			processTruck(t)
+			wg.Done()
+		}(t)
+	}
+
+	wg.Wait()
+
 	return nil
 }
 
 func main() {
 
-	nt := &NormalTruck{
-		id: "1",
+	fleet := []Truck{
+		&NormalTruck{id: "NT1", cargo: 0},
+		&ElectricTruck{id: "ET1", cargo: 0, baterry: 100},
+		&NormalTruck{id: "NT2", cargo: 0},
+		&ElectricTruck{id: "ET2", cargo: 0, baterry: 100},
 	}
 
-	err := processTruck(nt)
-	if err != nil {
+	if err := processFleet(fleet); err != nil {
 		log.Fatalf("Error processing truck: %s", err)
 	}
 
-	et := &ElectricTruck{
-		id: "2",
-	}
-
-	err = processTruck(et)
-
-	if err != nil {
-		log.Fatalf("Error processing truck: %s", err)
-	}
-
-	log.Println(nt.cargo)
-	log.Println(et.baterry)
+	fmt.Println("All trucks processed successfully!")
 
 }
