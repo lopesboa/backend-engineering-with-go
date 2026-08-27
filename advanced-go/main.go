@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"sync"
 	"time"
 )
+
+type contextKey string
+
+var UserIDKey contextKey = "userID"
 
 type Truck interface {
 	LoadCargo() error
@@ -47,10 +52,21 @@ func (e *ElectricTruck) UnLoadCargo() error {
 	return nil
 }
 
-func processTruck(truck Truck) error {
+func processTruck(ctx context.Context, truck Truck) error {
 	fmt.Printf("Started processing truck %+v \n", truck)
 
-	time.Sleep(time.Second)
+	ctx, cancel := context.WithTimeout(ctx, time.Second*2)
+
+	defer cancel()
+
+	delay := time.Second * 1
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(delay):
+		break
+	}
 
 	err := truck.LoadCargo()
 	if err != nil {
@@ -67,13 +83,16 @@ func processTruck(truck Truck) error {
 	return nil
 }
 
-func processFleet(trucks []Truck) error {
+func processFleet(ctx context.Context, trucks []Truck) error {
 	var wg sync.WaitGroup
 
 	for _, t := range trucks {
 		wg.Add(1)
 		go func(t Truck) {
-			processTruck(t)
+			if err := processTruck(ctx, t); err != nil {
+				log.Println(err)
+			}
+
 			wg.Done()
 		}(t)
 	}
@@ -84,6 +103,8 @@ func processFleet(trucks []Truck) error {
 }
 
 func main() {
+	ctx := context.Background()
+	ctx = context.WithValue(ctx, UserIDKey, 3889)
 
 	fleet := []Truck{
 		&NormalTruck{id: "NT1", cargo: 0},
@@ -92,7 +113,7 @@ func main() {
 		&ElectricTruck{id: "ET2", cargo: 0, baterry: 100},
 	}
 
-	if err := processFleet(fleet); err != nil {
+	if err := processFleet(ctx, fleet); err != nil {
 		log.Fatalf("Error processing truck: %s", err)
 	}
 
