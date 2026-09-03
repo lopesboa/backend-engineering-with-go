@@ -5,7 +5,7 @@ import (
 )
 
 func main() {
-	api := &api{addr: ":8080"}
+	api := &api{addr: ":8089"}
 	mux := http.NewServeMux()
 
 	srv := &http.Server{
