@@ -1,22 +1,22 @@
 package main
 
 import (
-	"log"
 	"net/http"
 )
 
-type server struct {
-	addr string
-}
-
-func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	w.Write([]byte("Hello from the server"))
-}
-
 func main() {
-	s := &server{addr: ":8080"}
+	api := &api{addr: ":8080"}
+	mux := http.NewServeMux()
 
-	if err := http.ListenAndServe(s.addr, s); err != nil {
-		log.Fatal(http.ListenAndServe(s.addr, s))
+	srv := &http.Server{
+		Addr:    api.addr,
+		Handler: mux,
+	}
+
+	mux.HandleFunc("GET /users", api.getUsersHandler)
+	mux.HandleFunc("POST /users", api.createUsersHandler)
+
+	if err := srv.ListenAndServe(); err != nil {
+		panic(err)
 	}
 }
